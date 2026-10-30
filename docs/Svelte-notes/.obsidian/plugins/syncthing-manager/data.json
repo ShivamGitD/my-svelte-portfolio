@@ -1,0 +1,30 @@
+{
+  "updateInterval": 30,
+  "showStatusBar": true,
+  "showRibbonIcon": true,
+  "language": "auto",
+  "modalConflict": true,
+  "showTabIcon": true,
+  "showExplorerIcon": true,
+  "ignoredPaths": "",
+  "syncthingFolderId": "",
+  "syncthingFolderLabel": "",
+  "enabledContextMenuItems": [
+    "view_file_versions",
+    "sync_file",
+    "ignore_file",
+    "file_status"
+  ],
+  "groupContextMenuItems": false,
+  "hasMigratedIgnoreContextMenu": true,
+  "debugMode": false,
+  "debugModules": [
+    "Main",
+    "API",
+    "FileStateManager"
+  ],
+  "syncthingHost": "device-specific",
+  "syncthingPort": "device-specific",
+  "useHttps": false,
+  "syncthingApiKey": "device-specific"
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "activeFiles": {
+    "gemini-scribe/Scheduled-Tasks/scheduled-tasks-state.json": {
+      "path": "gemini-scribe/Scheduled-Tasks/scheduled-tasks-state.json",
+      "status": "pending",
+      "lastLocalEdit": 1793355149722
+    },
+    "gemini-scribe/Prompts/custom-rules-for-svelte-notes.md": {
+      "path": "gemini-scribe/Prompts/custom-rules-for-svelte-notes.md",
+      "status": "pending",
+      "lastLocalEdit": 1792302036516
+    },
+    "Svelte/What are Runes.md": {
+      "path": "Svelte/What are Runes.md",
+      "status": "pending",
+      "lastLocalEdit": 1792254271680
+    },
+    "Svelte/SVELTE.md": {
+      "path": "Svelte/SVELTE.md",
+      "status": "pending",
+      "lastLocalEdit": 1792302476598
+    },
+    "SVELTE.md": {
+      "path": "SVELTE.md",
+      "status": "pending",
+      "lastLocalEdit": 1793355364244
+    }
+  }
+}
