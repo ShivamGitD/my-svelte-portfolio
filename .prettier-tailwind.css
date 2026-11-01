@@ -1,0 +1,4 @@
+/* stylelint-disable-next-line import-notation */
+@import "tailwindcss";
+/* stylelint-disable-next-line import-notation */
+@import "./projects/01-state-runes/src/app.css";
