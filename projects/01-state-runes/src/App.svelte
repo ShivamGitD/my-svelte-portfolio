@@ -15,16 +15,26 @@
     },
   ]);
 
-  let newSkill = $state<string>("");
+  devs.push({
+    id: 2,
+    name: "Storm",
+    skills: ["Gamer", "Blogger"],
+    isAvailable: false,
+  });
 
-  function addSkill(devId: number, skill: string): void {
-    if (!skill.trim()) return;
+  // Track inputs by developer ID instead of a single shared string
+  let newSkills = $state<Record<number, string>>({});
+
+  function addSkill(devId: number): void {
+    const skill = newSkills[devId];
+
+    if (!skill || !skill.trim()) return;
 
     const dev: Developer | undefined = devs.find((d) => d.id === devId);
 
     if (dev) {
       dev.skills.push(skill);
-      newSkill = ""; // Reset Input
+      newSkills[devId] = ""; // Reset Input
     }
   }
 </script>
@@ -46,10 +56,10 @@
         <!-- Two-way binding with $state variables -->
         <input
           type="text"
-          bind:value={newSkill}
+          bind:value={newSkills[dev.id]}
           placeholder="New TS/Svelte skill..."
         />
-        <button onclick={() => addSkill(dev.id, newSkill)}> Add Skill </button>
+        <button onclick={() => addSkill(dev.id)}> Add Skill </button>
       </div>
     </article>
   {/each}
