@@ -1,62 +1,117 @@
-# Complete Svelte Monorepo Setup Guide (Vite + Tailwind v4 + Neovim + Prettier)
+# Finalized Svelte Monorepo Setup Guide (Vite + Tailwind v4 + Neovim)
 
-This guide documents the full, end-to-end process for establishing an NPM workspace monorepo containing individual Svelte projects (using standard Vite, without SvelteKit), fully configured with Tailwind v4, LazyVim LSP autocompletion (Tailwind & Svelte), and Prettier class sorting.
+This guide documents the complete, working configuration for a Svelte + Tailwind v4 monorepo. It specifically addresses Neovim (LazyVim) integration, ensuring perfect LSP autocomplete, Prettier class sorting, and flawless auto-indentation when expanding HTML tags in `.svelte` files.
 
-## Phase 1: Monorepo Foundation
+## Phase 1: Neovim Configuration (The Fixes)
 
-**1. Root Setup**
-Initialize your monorepo directory and configure NPM workspaces to track the `projects/` folder.
+To ensure your cursor indents perfectly when pressing `Enter` between tags (e.g., `<main>|</main>`), apply these specific LazyVim configurations.
 
-Create a root `package.json`:
+### 1. Fix Tag Expansion (`~/.config/nvim/lua/plugins/autopairs.lua`)
+Disable LazyVim's default basic pair plugin and use `nvim-autopairs` to natively handle the `Enter` (`<CR>`) key between tags.
+
+```lua
+return {
+  { "mini.pairs", enabled = false },
+  {
+    "windwp/nvim-autopairs",
+    event = "InsertEnter",
+    opts = {
+      map_cr = true, -- Natively handles splitting >< on Enter
+    },
+  },
+}
+```
+
+### 2. Disable Buggy Treesitter Indent (`~/.config/nvim/lua/plugins/treesitter.lua`)
+Treesitter fails to calculate indent depth inside Svelte HTML. We must disable it so Neovim can fall back to standard regex rules.
+
+```lua
+return {
+  {
+    "nvim-treesitter/nvim-treesitter",
+    opts = function(_, opts)
+      opts.indent = opts.indent or { enable = true }
+      opts.indent.disable = opts.indent.disable or {}
+      table.insert(opts.indent.disable, "svelte")
+    end,
+  },
+}
+```
+
+### 3. Apply Native HTML Indent to Svelte (`~/.config/nvim/lua/config/autocmds.lua`)
+Add this to the bottom of your autocmds file. This forces Neovim to use its built-in, rock-solid HTML indentation engine for Svelte files.
+
+```lua
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "svelte",
+  callback = function()
+    -- Load Neovim's standard HTML indentation rules for Svelte files
+    vim.cmd("runtime! indent/html.vim")
+    if vim.fn.exists("*HtmlIndent") == 1 then
+      vim.bo.indentexpr = "HtmlIndent()"
+    end
+  end,
+})
+```
+
+### 4. Language Servers (`~/.config/nvim/lua/plugins/lsp.lua`)
+Configure Tailwind v4's experimental CSS linking and add Emmet so standard HTML tags show up in autocomplete.
+
+```lua
+return {
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        emmet_ls = {
+          filetypes = { "html", "css", "svelte" },
+        },
+        tailwindcss = {
+          settings = {
+            tailwindCSS = {
+              experimental = { configFile = "src/app.css" },
+            },
+          },
+        },
+      },
+    },
+  },
+}
+```
+
+*(Note: Ensure you do **not** have hardcoded `cmp.setup()` functions inside your `init.lua` or `keymaps.lua`, as they will overwrite LazyVim's default behaviors and break the autopairs integration).*
+
+---
+
+## Phase 2: Monorepo & Project Foundation
+
+**1. Root Package Setup**
+Initialize your monorepo directory and configure NPM workspaces.
 
 ```json
 {
   "name": "my-svelte-portfolio",
-  "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "projects/*"
-  ],
+  "workspaces": ["projects/*"],
   "devDependencies": {
     "prettier": "^3.0.0",
     "prettier-plugin-svelte": "^4.1.1",
-    "prettier-plugin-tailwindcss": "^0.6.5",
-    "tailwindcss": "^4.0.0",
-    "@tailwindcss/vite": "^4.0.0"
+    "prettier-plugin-tailwindcss": "^0.6.5"
   }
 }
 ```
 
-## Phase 2: Scaffolding a New Svelte Project
-
-When adding a new project (e.g., `01-state-runes`), use Vite to scaffold a standard Svelte TypeScript application.
-
-**1. Create the App**
-From the monorepo root:
-
+**2. Create a Sub-Project**
 ```bash
 npm create vite@latest projects/01-state-runes -- --template svelte-ts
-```
-
-**2. Local Dependencies for LSPs**
-Even though dependencies are hoisted to the root, both the **Tailwind v4 Language Server** and **Svelte Language Server** require their respective packages to be listed in the local sub-project's `package.json` to activate correctly.
-
-```bash
 npm install -D tailwindcss @tailwindcss/vite --workspace=01-state-runes
 ```
 
-Ensure your `projects/01-state-runes/package.json` includes the necessary Svelte ecosystem dependencies under `devDependencies`:
-*   `svelte`
-*   `svelte-check`
-*   `typescript`
-*   `@sveltejs/vite-plugin-svelte`
-*   `@tsconfig/svelte`
+---
 
-## Phase 3: Tailwind v4 & Svelte Integration
+## Phase 3: Tailwind v4 & Prettier Integration
 
 **1. Vite Configuration (`projects/01-state-runes/vite.config.ts`)**
-Import and add both the Tailwind and Svelte Vite plugins to your configuration:
-
 ```typescript
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
@@ -70,120 +125,25 @@ export default defineConfig({
 })
 ```
 
-**2. The CSS Entry File (`projects/01-state-runes/src/app.css`)**
-Use the raw Tailwind import. To prevent Neovim's Stylelint from throwing false errors, add the ignore comment. *Do not use `url("tailwindcss")`, as it breaks the Prettier parser.*
-
-```css
-/* stylelint-disable-next-line import-notation */
-@import "tailwindcss";
-
-/* Add project-specific @theme variables below if needed */
-```
-
-**3. Link CSS to the Module Graph (`projects/01-state-runes/src/main.ts`)**
-Vite requires the CSS to be imported into the JavaScript tree. Add this to the top of your `main.ts` file:
-
-```typescript
-import './app.css';
-```
-
-## Phase 4: Neovim & LazyVim LSP Configuration
-
-Both Svelte and Tailwind require specific handling in a monorepo environment to ensure they anchor to your sub-projects rather than the workspace root.
-
-**1. LSP Configuration (`~/.config/nvim/lua/plugins/lsp.lua`)**
-Configure both `svelte` and `tailwindcss` servers. For Tailwind v4, add the experimental config file path since `tailwind.config.js` no longer exists. 
-
-```lua
-return {
-  "neovim/nvim-lspconfig",
-  opts = {
-    servers = {
-      -- Svelte Language Server Configuration
-      svelte = {
-        keys = {
-          { "<leader>co", "<cmd>SvelteAction<cr>", desc = "Svelte Action" },
-        },
-      },
-      -- Tailwind v4 Language Server Configuration
-      tailwindcss = {
-        settings = {
-          tailwindCSS = {
-            experimental = {
-              configFile = "src/app.css",
-            },
-          },
-        },
-      },
-    },
-  },
-}
-```
-
-**2. Workspace Workflow Habit**
-Always launch Neovim from **inside the sub-project directory** to ensure the LSPs (both Svelte and Tailwind) correctly anchor to the local `package.json`, `tsconfig.json`, and CSS file.
-
-```bash
-cd projects/01-state-runes
-nvim .
-```
-
-## Phase 5: Prettier Auto-Formatting (Monorepo Method)
-
-To get automatic Tailwind class sorting AND Svelte formatting on save (via LazyVim's `conform.nvim`) without breaking custom `@theme` variables across multiple projects, use the "Dummy Aggregator" method.
-
-**1. The Dummy Aggregator (`.prettier-tailwind.css`)**
-Create this file at the **root of your monorepo**. It will act as a single source of truth for the Prettier background daemon. Add new project paths here as you build them.
-
+**2. Global Prettier Aggregator (`.prettier-tailwind.css`)**
+Create this at the **root of your monorepo**. This tricks the Prettier Tailwind plugin into recognizing your custom v4 `@theme` variables across all workspaces.
 ```css
 @import "tailwindcss";
 @import "./projects/01-state-runes/src/app.css";
-/* @import "./projects/02-components/src/app.css"; (Add future projects here) */
+/* Import future project CSS files here */
 ```
 
-**2. Global Prettier Config (`.prettierrc`)**
-At the root of the monorepo, configure Prettier to use both plugins. 
-*CRITICAL: The Svelte plugin MUST be listed before the Tailwind plugin.*
-
+**3. Global Prettier Config (`.prettierrc`)**
+Create at the monorepo root. *Svelte plugin MUST precede Tailwind plugin.*
 ```json
 {
   "plugins": ["prettier-plugin-svelte", "prettier-plugin-tailwindcss"],
   "tailwindStylesheet": "./.prettier-tailwind.css",
   "overrides": [
-    {
-      "files": "*.svelte",
-      "options": {
-        "parser": "svelte"
-      }
-    }
+    { "files": "*.svelte", "options": { "parser": "svelte" } }
   ]
 }
 ```
 
-## Phase 6: Type Checking & Scripts
-
-Use the Svelte CLI tools to ensure your components are strictly typed. In your local `projects/01-state-runes/package.json`, utilize the `check` script:
-
-```json
-"scripts": {
-  "dev": "vite",
-  "build": "vite build",
-  "preview": "vite preview",
-  "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"
-}
-```
-Run `npm run check --workspace=01-state-runes` to validate your `.svelte` files.
-
-## Phase 7: Troubleshooting & Cache Clearing
-
-If Prettier starts sorting classes alphabetically, formatting fails, or if the LSP stops showing autocomplete menus:
-
-1. **Clear Prettier Cache:** The `prettierd` daemon aggressively caches configs. Kill it from the terminal so it cold-starts on your next save:
-   ```bash
-   killall prettierd
-   ```
-2. **Reload Neovim Buffers:** Inside Neovim, run `:e` to reload the current file and force the `svelte` and `tailwindcss` language servers to re-attach.
-3. **Verify Prettier Engine:** Run the Prettier CLI manually to see if it catches syntax errors:
-   ```bash
-   npx prettier --write ./projects/01-state-runes/src/index.html
-   ```
+## Workflow Reminder
+Always open Neovim from **inside the specific sub-project directory** (e.g., `cd projects/01-state-runes && nvim .`). This ensures the Svelte and Tailwind Language Servers attach to the correct local environment.
