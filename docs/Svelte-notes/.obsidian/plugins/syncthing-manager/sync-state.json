@@ -4,7 +4,7 @@
     "gemini-scribe/Scheduled-Tasks/scheduled-tasks-state.json": {
       "path": "gemini-scribe/Scheduled-Tasks/scheduled-tasks-state.json",
       "status": "pending",
-      "lastLocalEdit": 1794498463331
+      "lastLocalEdit": 1794676367413
     },
     "gemini-scribe/Prompts/custom-rules-for-svelte-notes.md": {
       "path": "gemini-scribe/Prompts/custom-rules-for-svelte-notes.md",
@@ -24,7 +24,7 @@
     "SVELTE.md": {
       "path": "SVELTE.md",
       "status": "pending",
-      "lastLocalEdit": 1793355424383
+      "lastLocalEdit": 1794676419753
     },
     "Untitled.md": {
       "path": "Untitled.md",
@@ -35,6 +35,16 @@
       "path": "Untitled 1.md",
       "status": "pending",
       "lastLocalEdit": 1794495384281
+    },
+    "README.md": {
+      "path": "README.md",
+      "status": "pending",
+      "lastLocalEdit": 1794676520258
+    },
+    "svelte_notes_extension.md": {
+      "path": "svelte_notes_extension.md",
+      "status": "pending",
+      "lastLocalEdit": 1794676476437
     }
   }
 }

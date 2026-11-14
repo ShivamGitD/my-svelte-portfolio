@@ -423,3 +423,280 @@ The `$derived` rune is used to declare state that depends on other state variabl
 
 > [!cite] References
 > - <u><span style="color: blue;">[$derived • Svelte Docs](https://svelte.dev/docs/svelte/$derived)</span></u>
+
+## ==🟠Tutorial — Async Blocks (`{#await}`)==
+
+Svelte handles asynchronous data elegantly using the `{#await}` block. It allows you to declaratively render different UI states based on the lifecycle of a JavaScript Promise directly in your markup. With TypeScript, the resolved data is strictly typed automatically.
+
+### Key Points
+- Prevents the need for manual `isLoading` or `isError` boolean state variables.
+- You can omit the `catch` block if you handle errors elsewhere, or omit the initial `await` if you don't need a loading state.
+
+#### <u><span style="color: blue;">[[AsyncDemo.svelte]]</span></u>
+
+```svelte
+<script lang="ts">
+	interface User {
+		id: number;
+		name: string;
+	}
+
+	async function fetchUser(): Promise<User> {
+		const res = await fetch('https://jsonplaceholder.typicode.com/users/1');
+		if (!res.ok) throw new Error('Failed to fetch data');
+		return await res.json();
+	}
+
+	let userPromise: Promise<User> = $state(fetchUser());
+</script>
+
+<button onclick={() => userPromise = fetchUser()}>
+	Refetch User
+</button>
+
+{#await userPromise}
+	<p>Loading user profile...</p>
+{:then user}
+	<!-- 'user' is automatically typed as User -->
+	<p>Welcome, {user.name}!</p>
+{:catch error}
+	<!-- 'error' is typed as Error -->
+	<p style="color: red;">Error: {error.message}</p>
+{/await}
+```
+
+> [!example] Expected Output
+> Shows a loading message initially, then replaces it with the user's name once the Promise resolves. 
+
+> [!cite] References
+> - <u><span style="color: blue;">[Await blocks • Svelte Docs](https://svelte.dev/docs/svelte/await)</span></u>
+
+---
+
+## ==🟠Side Effects (`$effect`)==
+
+The `$effect` rune manages side effects—code that needs to interact with systems outside of Svelte's reactive graph, such as manipulating the DOM manually, setting up timers, or drawing to a canvas.
+
+### Key Points
+- **When it runs:** `$effect` runs *after* the component has mounted and the DOM has been updated. It re-runs automatically if any tracked `$state` variables inside it change.
+- **Cleanup:** You can return a function from `$effect` to handle cleanup (e.g., removing event listeners, clearing intervals) right before the effect re-runs or the component unmounts.
+- **Warning:** Avoid setting `$state` inside an `$effect` if possible, as it can lead to infinite loops. Use `$derived` for calculating state instead.
+
+#### <u><span style="color: blue;">[[TimerEffect.svelte]]</span></u>
+
+```svelte
+<script lang="ts">
+	let seconds: number = $state(0);
+	let isRunning: boolean = $state(false);
+
+	$effect(() => {
+		if (!isRunning) return;
+
+		// This runs when isRunning becomes true
+		const interval = setInterval(() => {
+			seconds += 1;
+		}, 1000);
+
+		// Cleanup function
+		return () => clearInterval(interval);
+	});
+</script>
+
+<p>Elapsed Time: {seconds}s</p>
+<button onclick={() => isRunning = !isRunning}>
+	{isRunning ? 'Stop' : 'Start'}
+</button>
+```
+
+> [!cite] References
+> - <u><span style="color: blue;">[$effect • Svelte Docs](https://svelte.dev/docs/svelte/$effect)</span></u>
+
+---
+
+## ==🟠Snippets (`{#snippet}`)==
+
+Snippets are Svelte 5's powerful replacement for the older `<slot>` system. They allow you to define reusable chunks of markup and logic, and pass them directly as props to other components, ensuring total type safety.
+
+### Key Points
+- Defined using `{#snippet name(args)}`.
+- Rendered using `{@render name(args)}`.
+- Passed to child components via standard TypeScript props.
+
+#### <u><span style="color: blue;">[[List.svelte]] (Child)</span></u>
+
+```svelte
+<script lang="ts" generics="T">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		items: T[];
+		// Typing a Snippet that takes one argument of type T
+		itemTemplate: Snippet<[T]>; 
+	}
+
+	let { items, itemTemplate }: Props = $props();
+</script>
+
+<ul>
+	{#each items as item}
+		<li>
+			<!-- Rendering the passed snippet -->
+			{@render itemTemplate(item)}
+		</li>
+	{/each}
+</ul>
+```
+
+#### <u><span style="color: blue;">[[App.svelte]] (Parent)</span></u>
+
+```svelte
+<script lang="ts">
+	import List from './List.svelte';
+	let users = $state(['Shivam', 'Storm']);
+</script>
+
+<!-- Defining a snippet inside the parent -->
+{#snippet customTemplate(name: string)}
+	<strong>User:</strong> <em>{name}</em>
+{/snippet}
+
+<!-- Passing the snippet as a prop -->
+<List items={users} itemTemplate={customTemplate} />
+```
+
+> [!cite] References
+> - <u><span style="color: blue;">[Snippets • Svelte Docs](https://svelte.dev/docs/svelte/snippet)</span></u>
+
+---
+
+## ==🟠Universal Reactivity (`.svelte.ts`)==
+
+In Svelte 5, Runes are universally reactive. This means you can use `$state` and `$derived` outside of `.svelte` files by putting them in `.svelte.ts` (or `.svelte.js`) files. This completely replaces Svelte 4's `writable` and `derived` stores.
+
+### Key Points
+- **Exporting State:** You cannot directly export a `$state` variable and reassign it from another file. Instead, wrap the state inside a `class` or a factory function that returns getters and methods.
+
+#### <u><span style="color: blue;">[[counterStore.svelte.ts]]</span></u>
+
+```typescript
+export function createCounter(initial: number = 0) {
+	let count = $state(initial);
+	let double = $derived(count * 2);
+
+	return {
+		get count() { return count; },
+		get double() { return double; },
+		increment: () => count++,
+		reset: () => count = initial
+	};
+}
+
+// Create a globally shared instance
+export const globalCounter = createCounter(10);
+```
+
+#### <u><span style="color: blue;">[[App.svelte]]</span></u>
+
+```svelte
+<script lang="ts">
+	import { globalCounter } from './counterStore.svelte.ts';
+</script>
+
+<button onclick={globalCounter.increment}>
+	Count: {globalCounter.count} (Doubled: {globalCounter.double})
+</button>
+```
+
+> [!cite] References
+> - <u><span style="color: blue;">[Universal Reactivity • Svelte Docs](https://svelte.dev/docs/svelte/svelte-js-files)</span></u>
+
+---
+
+## ==🟠Bindings (`bind:this`)==
+
+Sometimes you need a direct reference to a native DOM element (like a `<canvas>`) or a child component instance to call its methods. Svelte uses `bind:this` for this purpose.
+
+### Key Points
+- The bound variable will initially be `undefined` until the component mounts.
+- Combining `bind:this` with `$state` makes the reference reactive.
+
+#### <u><span style="color: blue;">[[CanvasBinding.svelte]]</span></u>
+
+```svelte
+<script lang="ts">
+	// Safely typed as HTMLCanvasElement or undefined
+	let canvasElement = $state<HTMLCanvasElement>();
+
+	$effect(() => {
+		// Only run if the canvas has actually mounted
+		if (!canvasElement) return;
+
+		const ctx = canvasElement.getContext('2d');
+		if (ctx) {
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(10, 10, 100, 100);
+		}
+	});
+</script>
+
+<canvas 
+	bind:this={canvasElement} 
+	width="200" 
+	height="200" 
+	style="border: 1px solid black;"
+></canvas>
+```
+
+---
+
+## ==🟠Context API==
+
+Context is used to pass data down the component tree without prop-drilling. With Svelte 5, you can place a deeply reactive `$state` proxy into context, allowing deep children to both read and mutate it.
+
+### Key Points
+- `setContext` must be called during component initialization (top-level script).
+- `getContext` retrieves the data. Both should be heavily typed in TypeScript.
+
+#### <u><span style="color: blue;">[[themeContext.ts]] (Typing)</span></u>
+```typescript
+export const THEME_KEY = Symbol('theme');
+
+export interface ThemeContext {
+	mode: 'light' | 'dark';
+	toggle: () => void;
+}
+```
+
+#### <u><span style="color: blue;">[[App.svelte]] (Parent)</span></u>
+```svelte
+<script lang="ts">
+	import { setContext } from 'svelte';
+	import { THEME_KEY, type ThemeContext } from './themeContext';
+	import Child from './Child.svelte';
+
+	let mode = $state<'light' | 'dark'>('light');
+
+	setContext<ThemeContext>(THEME_KEY, {
+		get mode() { return mode; },
+		toggle: () => mode = mode === 'light' ? 'dark' : 'light'
+	});
+</script>
+
+<main class={mode}>
+	<Child />
+</main>
+```
+
+#### <u><span style="color: blue;">[[Child.svelte]] (Deep Child)</span></u>
+```svelte
+<script lang="ts">
+	import { getContext } from 'svelte';
+	import { THEME_KEY, type ThemeContext } from './themeContext';
+
+	const theme = getContext<ThemeContext>(THEME_KEY);
+</script>
+
+<button onclick={theme.toggle}>
+	Switch to {theme.mode === 'light' ? 'dark' : 'light'} mode
+</button>
+```
